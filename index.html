@@ -42,7 +42,9 @@ header{padding:6px 10px 6px 6px;background:var(--panel);border-bottom:1px solid 
 @keyframes pulse{50%{box-shadow:0 0 12px var(--gold)}}
 
 nav{display:flex;border-bottom:1px solid var(--line)}
-nav button{flex:1;border:0;border-radius:0;background:transparent;padding:7px;color:var(--dim)}
+nav{overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:1 0 auto;border:0;border-radius:0;background:transparent;padding:7px 9px;color:var(--dim);white-space:nowrap}
 nav button.on{color:var(--acc);box-shadow:inset 0 -2px var(--acc)}
 
 main{flex:1;overflow-y:auto;padding:8px 10px 16px}
@@ -106,6 +108,8 @@ h3{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em
 #needle{position:absolute;top:-2px;bottom:-2px;width:3px;margin-left:-1px;background:var(--gold);box-shadow:0 0 6px var(--gold)}
 #miniDots{color:var(--acc);letter-spacing:4px;font-size:16px}
 #mbody{margin:10px 0 4px}
+.spark{height:70px;background:#0f151c;border:1px solid var(--line);border-radius:6px;margin:6px 0;padding:4px}
+.spark svg{width:100%;height:100%;display:block}
 #clickZone{flex-wrap:wrap}
 #odBtn{font-weight:700;color:#c792ff;border-color:#5b3a8a;white-space:nowrap}
 #odBtn.on{background:linear-gradient(180deg,#3a1d5c,#22113a);animation:pulse-od 1.2s infinite}
@@ -144,7 +148,7 @@ h3{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em
 <div id="placeholder">🖥️ Le jeu tourne dans la fenêtre flottante.<br><br>Garde cet onglet ouvert (tu peux le réduire).</div>
 <div id="game">
   <header>
-    <img class="logo" src="assets/logo.png" alt="404: Limit Not Found">
+    <img class="logo" src="assets/logo.png" alt="404: Limit Not Found" title="404: Limit Not Found">
     <div class="hinfo">
     <div class="top">
       <div class="money" data-el="money">$0</div>
@@ -163,11 +167,7 @@ h3{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em
     <button id="contract" data-act="contract">📩 Contrat !</button>
     <button id="odBtn" data-act="od" title="Overdrive : gains jusqu'à ×2, mais beaucoup plus de pannes">🚀 Overdrive</button>
   </div>
-  <nav>
-    <button data-act="tab" data-t="racks" class="on">Racks</button>
-    <button data-act="tab" data-t="infra">Bâtiment</button>
-    <button data-act="tab" data-t="labo">Labo IA</button>
-  </nav>
+  <nav data-el="nav"></nav>
   <main data-el="main"></main>
   <div id="toast" data-el="toast"></div>
   <div id="mini">
@@ -260,6 +260,7 @@ const RES = [
   {id:'reason', n:'Modèles de raisonnement',c:200e9,t:'rev',      v:4,    d:'Revenu ×4'},
   {id:'agi',    n:'AGI (bêta)',            c:5e12,  t:'rev',      v:10,   d:'Revenu ×10. Elle demande un bureau.'},
 ];
+const VERSION = '1.1.0';
 const PRICE_PER_TF = 0.25;   // $ par TF calculé
 const ELEC_PER_W   = 0.0005; // $ par watt et par seconde
 const OFFLINE_CAP  = 8*3600; // secondes max de gains hors-ligne
@@ -267,7 +268,8 @@ const SAVE_KEY = 'datacenter-idle.v1';
 
 // ---------- État ----------
 const newRack = first => ({cpu:0, ram:0, psu:0, cool:0, temp:25, slots:2, gpus: first ? [0,-1] : [-1,-1]});
-const fresh = () => ({money:20, total:0, clicks:0, bld:0, racks:[newRack(true)], res:{}, last:Date.now(), offline:false});
+const fresh = () => ({money:20, total:0, clicks:0, bld:0, racks:[newRack(true)], res:{}, last:Date.now(), offline:false,
+  mkt:{p:1, lvl:0}, stock:{val:0, basis:0, risk:0, idx:1, prev:1, hist:[]}, train:{alloc:0, tp:0, models:0}, acq:{n:0, u:{}}, orb:0});
 let S = load() || fresh();
 let ui = {tab:'racks', open:0};
 let R = null; // cache des taux
@@ -298,7 +300,11 @@ function rackEff(r, s = rackStats(r)){
 }
 function mults(){
   const b = BLD[S.bld];
-  const m = {rev:b.m, elec:b.e, click:1, clickPct:0.02, cool:b.k};
+  const m = {rev:b.m, elec:b.e, click:1, clickPct:0.02, cool:b.k, mkt:1, train:1};
+  m.rev *= Math.pow(MODEL_MULT, S.train.models) * Math.pow(1.15, S.acq.n) * Math.pow(1.25, S.orb);
+  if(S.acq.u.energy) m.elec *= 0.4;
+  if(S.acq.u.ads) m.mkt *= 2;
+  if(S.acq.u.studio) m.train *= 2;
   for(const x of RES) if(S.res[x.id]){
     if(x.t==='rev') m.rev *= x.v;
     else if(x.t==='elec') m.elec *= x.v;
@@ -311,8 +317,10 @@ function mults(){
 function rates(){
   const m = mults(); let eff = 0, draw = 0;
   for(const r of S.racks){ if(r.trip || r.hot) continue; const s = rackStats(r); eff += rackEff(r, s); draw += s.draw; }
-  const gross = eff * PRICE_PER_TF * m.rev * (S.od ? S.od.mult : 1), bill = draw * ELEC_PER_W * m.elec;
-  return {tf:eff, gross, bill, net:gross-bill, click: 1*m.click + gross*m.clickPct};
+  const alloc = S.bld >= 3 ? S.train.alloc : 0;            // part du calcul qui entraîne des modèles
+  const mk = marketFactor(m);
+  const gross = eff * (1 - alloc) * PRICE_PER_TF * m.rev * mk.f * (S.od ? S.od.mult : 1), bill = draw * ELEC_PER_W * m.elec;
+  return {tf:eff, gross, bill, net:gross-bill, click: 1*m.click + gross*m.clickPct, train: eff * alloc * m.train, dem: mk.dem};
 }
 const rackCost = n => 200 * Math.pow(4, n-1);          // n = nombre de racks déjà possédés
 const slotCost = s => 50 * Math.pow(10, s-2);          // s = slots actuels
@@ -349,7 +357,7 @@ function powerTick(now, dt){
 
 // ---------- Achats ----------
 function upgradeInfo(r, k, i){
-  if(k==='gpu'){ const t = r.gpus[i]+1; return t < GPU.length ? {cost:GPU[t].c, to:GPU[t].n} : null; }
+  if(k==='gpu'){ const t = r.gpus[i]+1; return t < GPU.length ? {cost:GPU[t].c * (S.acq.u.chips ? 0.7 : 1), to:GPU[t].n} : null; }
   const T = {cpu:CPU, ram:RAM, psu:PSU, cool:COOL}[k]; const t = r[k]+1;
   return t < T.length ? {cost:T[t].c, to:T[t].n} : null;
 }
@@ -427,7 +435,7 @@ const btn = (act, cost, label, extra='', cls='') =>
   `<button data-act="${act}" ${cost!=null?`data-cost="${cost}"`:''} ${extra} class="${cls}">${label}</button>`;
 
 function renderRacks(){
-  const max = BLD[S.bld].racks;
+  const max = maxRacks();
   let h = '';
   S.racks.forEach((r, idx) => {
     const s = rackStats(r), open = ui.open === idx;
@@ -480,10 +488,10 @@ function renderInfra(){
   BLD.forEach((b, i) => {
     const done = i <= S.bld, next = i === S.bld + 1;
     h += `<div class="card ${done?'done':''}"><div class="txt"><div>${b.n} ${i===S.bld?'· actuel':''}</div>
-      <div>${b.racks} racks · revenu ×${b.m} · élec ×${b.e}</div><div>${b.d}</div></div>
+      <div>${b.racks} racks · revenu ×${b.m} · élec ×${b.e}</div><div>${b.d}</div>${i > 0 ? `<div>Débloque l'onglet ${TABS.find(t => t.b === i).n}</div>` : ''}</div>
       ${next ? btn('bld', b.c, $m(b.c)) : done ? '✓' : '<span class="muted">🔒</span>'}</div>`;
   });
-  h += `<h3>Stats</h3><div class="muted">Total gagné : ${$m(S.total)}<br>Clics : ${S.clicks}<br>Racks : ${S.racks.length}</div>
+  h += `<h3>Stats</h3><div class="muted">Total gagné : ${$m(S.total)}<br>Clics : ${S.clicks}<br>Racks : ${S.racks.length}<br>Version ${VERSION}</div>
     <h3>Options</h3>
     ${btn('offline', null, `🌙 Gains hors ligne : <b>${S.offline ? 'Oui' : 'Non'}</b>`, '', 'big')}
     <div class="muted" style="margin-top:4px">Si « Oui », tes racks continuent de produire quand le jeu est fermé (8 h max).</div>
@@ -501,9 +509,11 @@ function renderLabo(){
 function render(){
   R = rates();
   const main = el('main'), st = main.scrollTop;
-  main.innerHTML = ui.tab==='racks' ? renderRacks() : ui.tab==='infra' ? renderInfra() : renderLabo();
+  if(!tabOpen(ui.tab)) ui.tab = 'racks';
+  const PAGES = {racks:renderRacks, infra:renderInfra, labo:renderLabo, market:renderMarket, bourse:renderBourse, train:renderTrain, acq:renderAcq, orbit:renderOrbit};
+  main.innerHTML = PAGES[ui.tab]();
   main.scrollTop = st;
-  root.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === ui.tab));
+  el('nav').innerHTML = TABS.filter(t => S.bld >= t.b).map(t => `<button data-act="tab" data-t="${t.id}" class="${t.id === ui.tab ? 'on' : ''}">${t.n}</button>`).join('');
   el('bld').textContent = BLD[S.bld].n;
   dirty = false;
 }
@@ -513,6 +523,7 @@ function refresh(){
   const net = el('net'); net.textContent = $m(R.net); net.classList.toggle('neg', R.net < 0);
   el('bill').textContent = $m(R.bill);
   el('clickVal').textContent = '+' + $m(R.click);
+  liveUpdate();
   root.querySelectorAll('[data-cost]').forEach(b => b.classList.toggle('off', S.money < +b.dataset.cost));
   const now = Date.now();
   const ob = root.querySelector('#odBtn');
@@ -553,7 +564,8 @@ const ODC = {q:'#ff5d6c', s:'#3ee6b0', z:'#4cc3ff', d:'#c792ff', space:'#ffd84a'
 const failRate = now => S.od ? Math.min(6, 2 + (now - S.od.since) / 60000 * 0.8) : null; // pannes / minute
 function failInterval(now){
   const r = failRate(now);
-  return r ? 60e3 / r * (1 + Math.random() * 0.3) : calmInterval(); // jamais plus vite que le taux
+  const base = r ? 60e3 / r * (1 + Math.random() * 0.3) : calmInterval(); // jamais plus vite que le taux
+  return S.acq.u.sre ? base / 0.7 : base;
 }
 function failTick(now, dt){
   S.racks.forEach((r, idx) => {
@@ -839,10 +851,20 @@ root.addEventListener('click', e => {
     case 'slot': if(r.slots < SLOT_MAX && pay(slotCost(r.slots))){ r.slots++; r.gpus.push(-1); dirty = true; } break;
     case 'opt': { const n = optimize(r); toast(n ? `⚡ ${n} amélioration(s) installée(s)` : 'Pas assez d\'argent pour la prochaine amélioration'); break; }
     case 'optall': { let n = 0; for(let k=0;k<5;k++) for(const x of S.racks) n += optimize(x); toast(`⚡ ${n} amélioration(s) au total`); break; }
-    case 'rack': if(S.racks.length < BLD[S.bld].racks && pay(rackCost(S.racks.length))){ S.racks.push(newRack()); ui.open = S.racks.length-1; dirty = true; } break;
-    case 'bld': if(pay(BLD[S.bld+1].c)){ S.bld++; dirty = true; toast(`🏢 Bienvenue dans : <b>${BLD[S.bld].n}</b>`); } break;
+    case 'rack': if(S.racks.length < maxRacks() && pay(rackCost(S.racks.length))){ S.racks.push(newRack()); ui.open = S.racks.length-1; dirty = true; } break;
+    case 'bld': if(pay(BLD[S.bld+1].c)){ S.bld++; dirty = true; toast(`🏢 Bienvenue dans : <b>${BLD[S.bld].n}</b> · nouvel onglet ${TABS.find(t => t.b === S.bld).n}`); } break;
+    case 'price': S.mkt.p = Math.min(50, Math.max(0.1, S.mkt.p * +b.dataset.f)); dirty = true; break;
+    case 'mkt': if(pay(mktCost(S.mkt.lvl))){ S.mkt.lvl++; dirty = true; } break;
+    case 'inv': { const amt = S.money * +b.dataset.f; if(amt > 0){ S.money -= amt; S.stock.val += amt * 0.99; S.stock.basis += amt; dirty = true; } break; }
+    case 'wd': { const f = +b.dataset.f, amt = S.stock.val * f; S.stock.val -= amt; S.stock.basis *= 1 - f; S.money += amt; dirty = true;
+      if(amt > 0) toast(`💹 Retrait : <b>+${$m(amt)}</b>`); break; }
+    case 'risk': S.stock.risk = +b.dataset.i; S.stock.hist = []; dirty = true; break;
+    case 'alloc': S.train.alloc = Math.min(0.9, Math.max(0, Math.round((S.train.alloc + +b.dataset.d) * 10) / 10)); dirty = true; break;
+    case 'acq': if(pay(acqCost(S.acq.n))){ S.acq.n++; dirty = true; } break;
+    case 'acqu': { const u = ACQ.find(u => u.id === b.dataset.id); if(u && !S.acq.u[u.id] && pay(u.c)){ S.acq.u[u.id] = true; dirty = true; toast(`🤝 ${u.n} racheté !`); } break; }
+    case 'orb': if(pay(orbCost(S.orb))){ S.orb++; dirty = true; toast(`🛰️ Module orbital n°${S.orb} en place !`); } break;
     case 'res': { const x = RES.find(x => x.id === b.dataset.id); if(x && pay(x.c)){ S.res[x.id] = true; dirty = true; toast(`🧪 ${x.n} débloqué`); } break; }
-    case 'reset': if((pipWin||window).confirm('Tout effacer et recommencer ?')){ S = fresh(); ui.open = 0; save(); dirty = true; } break;
+    case 'reset': if((pipWin||window).confirm('Tout effacer et recommencer ?')){ S = fresh(); ui.open = 0; ui.tab = 'racks'; save(); dirty = true; } break;
     case 'pip': togglePip(); break;
   }
   if(dirty) render(); refresh();
@@ -874,6 +896,153 @@ async function togglePip(){
   startLoop();
 }
 
+// ---------- Onglets débloqués par les bâtiments ----------
+const TABS = [
+  {id:'racks',  n:'🗄️ Racks',    b:0},
+  {id:'infra',  n:'🏢 Bâtiment', b:0},
+  {id:'labo',   n:'🧪 Labo',     b:0},
+  {id:'market', n:'📈 Marché',   b:1},
+  {id:'bourse', n:'💹 Bourse',   b:2},
+  {id:'train',  n:'🧠 Modèles',  b:3},
+  {id:'acq',    n:'🤝 Rachats',  b:4},
+  {id:'orbit',  n:'🛰️ Orbite',   b:5},
+];
+const tabOpen = id => S.bld >= TABS.find(t => t.id === id).b;
+
+// --- Marché (Sous-sol) : prix et demande ---
+// Demande = part du calcul que les clients achètent. Elle baisse quand le prix monte, le marketing la remonte.
+const mktCost = lvl => 1e3 * Math.pow(3.5, lvl);
+function marketFactor(m){
+  if(S.bld < 1) return {f:1, dem:1};
+  const pull = 1.25 * Math.pow(1.3, S.mkt.lvl) * m.mkt;
+  const dem = Math.min(1, 0.8 * pull / Math.pow(S.mkt.p, 1.5));
+  return {f: S.mkt.p * dem, dem};
+}
+
+// --- Bourse (Entrepôt) : le portefeuille évolue toutes les 2 s ---
+const RISK = [
+  {n:'🛡 Prudent',   d:0.0001,  v:0.002, desc:'Petits gains réguliers, presque sans frayeur.'},
+  {n:'⚖️ Équilibré', d:0.0002,  v:0.006, desc:'Plus de rendement, quelques coups de chaud.'},
+  {n:'🎲 Risqué',    d:0.00035, v:0.016, desc:'Ça peut doubler… ou fondre. Montagnes russes garanties.'},
+];
+const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+let stockClock = 0;
+function stockTick(dt){
+  stockClock += dt;
+  while(stockClock >= 2){
+    stockClock -= 2;
+    const st = S.stock, rk = RISK[st.risk];
+    st.idx = Math.max(0.05, (st.idx || 1) * (1 + rk.d + rk.v * gauss())); // indice du marché choisi
+    st.val *= st.idx / (st.prev || st.idx); st.prev = st.idx;
+    st.hist.push(st.idx); if(st.hist.length > 60) st.hist.shift();
+  }
+}
+function sparkSVG(h){
+  if(h.length < 2) return '<div class="muted">La courbe apparaît dans quelques secondes…</div>';
+  const lo = Math.min(...h), hi = Math.max(...h), span = hi - lo || 1;
+  const pts = h.map((v, i) => `${(i / (h.length - 1) * 100).toFixed(1)},${(38 - (v - lo) / span * 34).toFixed(1)}`).join(' ');
+  const up = h[h.length - 1] >= h[0];
+  return `<svg viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${up ? '#3ee6b0' : '#ff5d6c'}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+// --- Modèles (Tier III) : une part du calcul entraîne des modèles au lieu d'être vendue ---
+const MODEL_MULT = 1.4;
+const trainNeed = n => 2e6 * Math.pow(5, n);
+function trainTick(dt){
+  if(S.bld < 3 || !R.train) return;
+  S.train.tp += R.train * dt;
+  let need = trainNeed(S.train.models);
+  while(S.train.tp >= need){
+    S.train.tp -= need; S.train.models++; dirty = true;
+    toast(`🧠 Modèle v${S.train.models} entraîné ! Revenus ×${MODEL_MULT} pour toujours.`);
+    need = trainNeed(S.train.models);
+  }
+}
+
+// --- Rachats (Hyperscale) ---
+const acqCost = n => 5e9 * Math.pow(1.8, n);
+const ACQ = [
+  {id:'energy', n:'Fournisseur d\'énergie', c:1e10, d:'Facture électrique −60 %'},
+  {id:'chips',  n:'Fonderie de puces',      c:2e10, d:'Tous les GPU coûtent 30 % moins cher'},
+  {id:'ads',    n:'Agence de pub',          c:3e10, d:'Le marketing attire 2 fois plus de clients'},
+  {id:'sre',    n:'Équipe SRE',             c:5e10, d:'Pannes aléatoires 30 % moins fréquentes'},
+  {id:'studio', n:'Studio de recherche',    c:8e10, d:'Entraînement des modèles 2 fois plus rapide'},
+];
+
+// --- Orbite (Datacenter orbital) ---
+const orbCost = n => 3e12 * Math.pow(2.2, n);
+const maxRacks = () => BLD[S.bld].racks + (S.bld >= 5 ? S.orb * 4 : 0);
+
+// ---------- Rendu des nouveaux onglets ----------
+function renderMarket(){
+  const c = mktCost(S.mkt.lvl);
+  return `<h3>Tarif</h3>
+    <div class="card"><div class="txt"><div>Prix du calcul : ×${S.mkt.p.toFixed(2)}</div>
+      <div>Demande : <b data-live="dem"></b> du calcul trouve preneur</div>
+      <div>Rendement : <b data-live="mktf"></b> par rapport au tarif de base</div></div></div>
+    <div class="actions">${btn('price', null, '−10 %', 'data-f="0.9"')}${btn('price', null, '−1 %', 'data-f="0.99"')}${btn('price', null, '+1 %', 'data-f="1.01"')}${btn('price', null, '+10 %', 'data-f="1.1"')}</div>
+    <div class="muted" style="margin-top:6px">Trop cher, les clients partent. Pas assez cher, tu brades ton calcul. Le bon prix est juste avant que la demande passe sous 100 %.</div>
+    <h3>Marketing</h3>
+    <div class="card"><div class="txt"><div>Campagne niveau ${S.mkt.lvl}</div><div>La demande augmente de 30 % par niveau : tu peux monter tes prix.</div></div>${btn('mkt', c, $m(c))}</div>`;
+}
+function renderBourse(){
+  const st = S.stock;
+  return `<h3>Portefeuille · ${RISK[st.risk].n}</h3>
+    <div class="card"><div class="txt"><div>Valeur : <b data-live="sval"></b></div><div>Plus-value : <b data-live="spl"></b></div></div></div>
+    <div class="spark" data-live="spark"></div>
+    <div class="actions">${btn('inv', null, 'Placer 25 %', 'data-f="0.25"')}${btn('inv', null, 'Placer tout', 'data-f="1"')}</div>
+    <div class="actions">${btn('wd', null, 'Retirer 50 %', 'data-f="0.5"')}${btn('wd', null, 'Tout retirer', 'data-f="1"')}</div>
+    <div class="muted" style="margin-top:6px">1 % de frais à chaque placement. Le marché ne bouge que quand le jeu est ouvert.</div>
+    <h3>Stratégie</h3>
+    <div class="actions">${RISK.map((r, i) => btn('risk', null, r.n, `data-i="${i}"`, i === st.risk ? 'prim' : '')).join('')}</div>
+    <div class="muted" style="margin-top:6px">${RISK[st.risk].desc}</div>`;
+}
+function renderTrain(){
+  return `<h3>Modèles entraînés : ${S.train.models}</h3>
+    <div class="muted">Chaque modèle multiplie tes revenus par ${MODEL_MULT}. Bonus actuel : ×${fmt(Math.pow(MODEL_MULT, S.train.models))}</div>
+    <h3>Allocation du calcul</h3>
+    <div class="card"><div class="txt"><div>${Math.round(S.train.alloc * 100)} % du calcul entraîne des modèles</div><div>Le reste est vendu aux clients.</div></div></div>
+    <div class="actions">${btn('alloc', null, '−10 %', 'data-d="-0.1"')}${btn('alloc', null, '+10 %', 'data-d="0.1"')}</div>
+    <h3>Modèle v${S.train.models + 1}</h3>
+    <div class="bar tall"><i data-live="tbar"></i></div><div class="muted" data-live="ttxt"></div>`;
+}
+function renderAcq(){
+  const c = acqCost(S.acq.n);
+  let h = `<h3>Startups</h3>
+    <div class="card"><div class="txt"><div>Racheter une startup IA</div><div>+15 % de revenus par rachat · ${S.acq.n} rachetée(s) (×${fmt(Math.pow(1.15, S.acq.n))})</div></div>${btn('acq', c, $m(c))}</div>
+    <h3>Rachats stratégiques</h3>`;
+  for(const u of ACQ) h += `<div class="card ${S.acq.u[u.id] ? 'done' : ''}"><div class="txt"><div>${u.n}</div><div>${u.d}</div></div>${S.acq.u[u.id] ? '✓' : btn('acqu', u.c, $m(u.c), `data-id="${u.id}"`)}</div>`;
+  return h;
+}
+function renderOrbit(){
+  const c = orbCost(S.orb);
+  return `<h3>Constellation</h3>
+    <div class="card"><div class="txt"><div>Modules en orbite : ${S.orb}</div><div>Chaque module : +4 emplacements de rack et revenus ×1,25 (actuellement ×${fmt(Math.pow(1.25, S.orb))}).</div></div>${btn('orb', c, '🚀 ' + $m(c))}</div>
+    <div class="muted" style="text-align:center;margin-top:10px">There is no limit to computing.</div>`;
+}
+function liveUpdate(){
+  const L = k => root.querySelector(`[data-live="${k}"]`);
+  if(ui.tab === 'market' && L('dem')){
+    const mk = marketFactor(mults());
+    L('dem').textContent = Math.round(mk.dem * 100) + ' %';
+    L('mktf').textContent = '×' + mk.f.toFixed(2);
+  } else if(ui.tab === 'bourse' && L('sval')){
+    const st = S.stock, pl = st.basis > 0 ? (st.val / st.basis - 1) * 100 : 0;
+    L('sval').textContent = $m(st.val);
+    L('spl').textContent = (pl >= 0 ? '+' : '') + pl.toFixed(1) + ' %';
+    L('spl').style.color = pl >= 0 ? 'var(--acc)' : 'var(--bad)';
+    if(L('spark').dataset.n !== String(st.hist.length) + st.hist[st.hist.length - 1]){
+      L('spark').innerHTML = sparkSVG(st.hist); L('spark').dataset.n = String(st.hist.length) + st.hist[st.hist.length - 1];
+    }
+  } else if(ui.tab === 'train' && L('tbar')){
+    const need = trainNeed(S.train.models), left = need - S.train.tp;
+    L('tbar').style.width = Math.min(100, S.train.tp / need * 100) + '%';
+    const eta = R.train > 0 ? left / R.train : Infinity;
+    L('ttxt').textContent = `${fmt(S.train.tp)} / ${fmt(need)} TF · ` +
+      (isFinite(eta) ? `fini dans ~${eta < 60 ? Math.ceil(eta) + ' s' : eta < 3600 ? Math.ceil(eta / 60) + ' min' : (eta / 3600).toFixed(1) + ' h'}` : 'mets du calcul sur l\'entraînement');
+  }
+}
+
 // ---------- Boucle ----------
 let lastTick = Date.now(), loopWin = null, loopId = null;
 function tick(){
@@ -885,6 +1054,8 @@ function tick(){
 
   const v = R.net * dt;
   if(v >= 0) earn(v); else S.money = Math.max(0, S.money + v);
+  if(S.bld >= 2) stockTick(dt);
+  trainTick(dt);
   contractTick(now);
   refresh();
 }
@@ -896,6 +1067,7 @@ function startLoop(){
 }
 
 // ---------- Démarrage ----------
+S = Object.assign(fresh(), S); // complète les vieilles sauvegardes avec les nouveaux systèmes
 for(const r of S.racks){ r.trip = 0; r.stress = 0; r.hot = false; r.fail = null; r.temp = T_AMB; r.cool = r.cool || 0; } // tout redémarre à froid
 S.od = null; // l'overdrive ne survit pas à un redémarrage (et ne compte pas dans les gains hors ligne)
 render();
