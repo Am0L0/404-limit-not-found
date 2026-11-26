@@ -1,0 +1,7 @@
+# réglages locaux de l'éditeur / de Claude
+.claude/
+# le raccourci retient un chemin propre à chaque PC : on le recrée avec Creer-raccourci.ps1
+*.lnk
+# kit à envoyer aux amis (généré)
+kit/
+*.zip

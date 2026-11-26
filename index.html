@@ -1,0 +1,910 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>404: Limit Not Found</title>
+<link rel="icon" type="image/png" href="assets/logo.png">
+<style>
+:root{
+  --bg:#0b0f14; --panel:#121922; --panel2:#18212c; --line:#243140;
+  --text:#d7e3ee; --dim:#7d8fa1; --acc:#3ee6b0; --acc2:#4cc3ff;
+  --warn:#ffb547; --bad:#ff5d6c; --gold:#ffd84a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:13px/1.35 ui-monospace,"Cascadia Mono",Consolas,monospace}
+body{display:flex;justify-content:center}
+#game{width:100%;max-width:480px;display:flex;flex-direction:column;height:100vh;position:relative;overflow:hidden}
+#placeholder{display:none;margin:auto;text-align:center;color:var(--dim);padding:24px}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);
+  border-radius:6px;padding:4px 8px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.off{opacity:.4;cursor:not-allowed}
+button.off:hover{border-color:var(--line)}
+
+header{padding:6px 10px 6px 6px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.logo{width:52px;height:52px;flex:none;filter:drop-shadow(0 0 6px rgba(76,195,255,.35))}
+.hinfo{flex:1;min-width:0}
+.top{display:flex;align-items:center;gap:8px}
+.money{font-size:20px;font-weight:700;color:var(--acc);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{display:flex;gap:10px;color:var(--dim);font-size:11px;margin-top:2px;flex-wrap:wrap}
+.sub b{color:var(--text);font-weight:600}
+.neg{color:var(--bad)!important}
+#pip{padding:3px 7px}
+
+#clickZone{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+#clickBtn{flex:1;padding:10px;font-size:14px;font-weight:700;background:linear-gradient(180deg,#173a33,#11261f);
+  border-color:#2a6b58;color:var(--acc);user-select:none}
+#clickBtn:active{transform:scale(.98)}
+#contract{display:none;background:linear-gradient(180deg,#4a3d0c,#2e2606);border-color:var(--gold);color:var(--gold);
+  font-weight:700;animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 12px var(--gold)}}
+
+nav{display:flex;border-bottom:1px solid var(--line)}
+nav button{flex:1;border:0;border-radius:0;background:transparent;padding:7px;color:var(--dim)}
+nav button.on{color:var(--acc);box-shadow:inset 0 -2px var(--acc)}
+
+main{flex:1;overflow-y:auto;padding:8px 10px 16px}
+main::-webkit-scrollbar{width:6px}main::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+
+.rack{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+.rhead{display:flex;align-items:center;gap:8px;padding:7px 9px;cursor:pointer}
+.rhead .name{font-weight:700}
+.rhead .stat{color:var(--dim);font-size:11px;flex:1;text-align:right}
+.leds{display:flex;gap:3px}
+.led{width:7px;height:7px;border-radius:2px;background:#26313d}
+.led.on{background:var(--acc);box-shadow:0 0 5px var(--acc);animation:blink 1.7s infinite}
+.led.on:nth-child(2n){animation-delay:.4s}.led.on:nth-child(3n){animation-delay:.9s}
+.led.warn{background:var(--warn);box-shadow:0 0 5px var(--warn)}
+@keyframes blink{0%,100%{opacity:1}45%{opacity:.35}}
+.tag{font-size:10px;padding:1px 5px;border-radius:4px;background:#3a2a10;color:var(--warn)}
+.tag.bad{background:#3a1218;color:var(--bad)}
+.rbody{border-top:1px solid var(--line);padding:6px 9px 9px}
+.row{display:flex;align-items:center;gap:6px;padding:3px 0}
+.row .k{width:34px;color:var(--dim);font-size:11px}
+.row .v{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .v small{color:var(--dim)}
+.row button{font-size:11px;white-space:nowrap}
+.bar{height:5px;background:#1e2833;border-radius:3px;overflow:hidden;margin:4px 0 6px}
+.bar i{display:block;height:100%;background:var(--acc2)}
+.bar i.over{background:var(--bad)}
+.actions{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.actions button{flex:1}
+.prim{border-color:#2a6b58;color:var(--acc)}
+.big{width:100%;padding:8px;margin-top:2px}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 9px;margin-bottom:8px;
+  display:flex;align-items:center;gap:8px}
+.card .txt{flex:1}
+.card .txt div:first-child{font-weight:700}
+.card .txt div+div{color:var(--dim);font-size:11px}
+.card.done{opacity:.45}
+h3{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin:10px 0 6px}
+.muted{color:var(--dim);font-size:11px}
+
+.float{position:absolute;pointer-events:none;color:var(--acc);font-weight:700;animation:up 0.9s ease-out forwards;z-index:9}
+@keyframes up{to{transform:translateY(-40px);opacity:0}}
+#toast{position:absolute;left:10px;right:10px;bottom:10px;background:var(--panel2);border:1px solid var(--acc);
+  border-radius:8px;padding:8px 10px;display:none;z-index:10}
+
+.led.dead{background:#3a1218}
+.temp{color:var(--acc);margin-right:4px}
+.temp.warm{color:var(--warn)} .temp.hot{color:var(--bad);font-weight:700}
+.bar i.heat{background:var(--warn)}
+.rack.tripped{border-color:#5a1f28}
+.fixbtn{font-size:11px;padding:2px 7px;border-color:var(--bad);color:var(--bad);animation:pulse-r 1s infinite}
+@keyframes pulse-r{50%{box-shadow:0 0 8px var(--bad)}}
+#mini{position:absolute;inset:0;background:rgba(5,8,12,.82);display:none;align-items:center;justify-content:center;z-index:20;padding:12px}
+.mbox{background:var(--panel);border:1px solid var(--bad);border-radius:10px;padding:12px;width:100%;max-width:340px;text-align:center}
+.mtitle{font-weight:700;color:var(--bad);font-size:15px;margin-bottom:4px}
+#gauge{position:relative;height:30px;margin:12px 0 6px;background:#1e2833;border-radius:6px;cursor:pointer;overflow:hidden;
+  border:1px solid var(--line);transition:border-color .1s}
+#gauge.ok{border-color:var(--acc)} #gauge.bad{border-color:var(--bad);animation:shake .2s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+#zone{position:absolute;top:0;bottom:0;background:rgba(62,230,176,.35);border-left:2px solid var(--acc);border-right:2px solid var(--acc)}
+#needle{position:absolute;top:-2px;bottom:-2px;width:3px;margin-left:-1px;background:var(--gold);box-shadow:0 0 6px var(--gold)}
+#miniDots{color:var(--acc);letter-spacing:4px;font-size:16px}
+#mbody{margin:10px 0 4px}
+#clickZone{flex-wrap:wrap}
+#odBtn{font-weight:700;color:#c792ff;border-color:#5b3a8a;white-space:nowrap}
+#odBtn.on{background:linear-gradient(180deg,#3a1d5c,#22113a);animation:pulse-od 1.2s infinite}
+@keyframes pulse-od{50%{box-shadow:0 0 10px #c792ff}}
+#lane{position:relative;height:46px;background:#0f151c;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:6px 0 8px}
+#hitline{position:absolute;left:12%;top:0;bottom:0;width:3px;margin-left:-1px;background:var(--gold);box-shadow:0 0 8px var(--gold)}
+.note{position:absolute;top:7px;width:30px;height:30px;margin-left:-15px;border-radius:6px;background:var(--c);border:1px solid var(--c);
+  color:#0b0f14;font-weight:800;align-items:center;justify-content:center;box-shadow:0 0 6px var(--c)}
+.note.bonus{width:22px;height:22px;margin-left:-11px;top:11px;border-radius:50%;font-size:12px}
+.note.hitnote{opacity:0;transform:scale(1.7);transition:opacity .25s,transform .25s}
+.note.gone{opacity:.15;box-shadow:none}
+.note.miss{background:#3a1218;border-color:var(--bad);opacity:.5}
+#pads{display:flex;gap:6px}
+.pad{flex:1;padding:10px 0;font-weight:800;font-size:15px;border-color:var(--c);color:var(--c)}
+.pad:hover{border-color:var(--c)}
+.pad.hit{background:var(--c);color:#0b0f14}
+.pad.space{width:100%;margin-top:6px;padding:7px 0;font-size:12px}
+.bar.tall{height:16px;border-radius:6px;margin:6px 0 10px}
+.bar.tall i{background:var(--acc);transition:width .05s linear}
+.spam{font-size:16px;padding:12px;user-select:none}
+.spam:active{transform:scale(.96)}
+#filter{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;padding:6px;border-radius:6px;cursor:grab;touch-action:none;user-select:none;
+  background:repeating-linear-gradient(45deg,#1d2a36 0 4px,#24323f 4px 8px);border:1px solid var(--line)}
+#filter i{aspect-ratio:1;border-radius:2px;background:#8a7a5c;pointer-events:auto}
+#sticks{display:flex;gap:6px;justify-content:center}
+.stick{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;font-size:10px;color:var(--dim)}
+.stick span{width:10px;height:10px;border-radius:50%;background:#26313d}
+.stick.lit{border-color:var(--acc)} .stick.lit span{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.stick.err{border-color:var(--bad)} .stick.err span{background:var(--bad);box-shadow:0 0 8px var(--bad)}
+
+/* compact quand la fenêtre est petite (mode flottant) */
+@media (max-height:380px){ main{display:none} nav{display:none} }
+</style>
+</head>
+<body>
+<div id="placeholder">🖥️ Le jeu tourne dans la fenêtre flottante.<br><br>Garde cet onglet ouvert (tu peux le réduire).</div>
+<div id="game">
+  <header>
+    <img class="logo" src="assets/logo.png" alt="404: Limit Not Found">
+    <div class="hinfo">
+    <div class="top">
+      <div class="money" data-el="money">$0</div>
+      <button id="pip" data-act="pip" title="Fenêtre flottante, toujours au premier plan">📌 Flottant</button>
+    </div>
+    <div class="sub">
+      <span>⚙️ <b data-el="tf">0</b> TF/s</span>
+      <span>💰 <b data-el="net">0</b>/s</span>
+      <span>⚡ <b data-el="bill">0</b>/s</span>
+      <span>🏢 <b data-el="bld">Garage</b></span>
+    </div>
+    </div>
+  </header>
+  <div id="clickZone">
+    <button id="clickBtn" data-act="click">▶ Inférence manuelle <span data-el="clickVal"></span></button>
+    <button id="contract" data-act="contract">📩 Contrat !</button>
+    <button id="odBtn" data-act="od" title="Overdrive : gains jusqu'à ×2, mais beaucoup plus de pannes">🚀 Overdrive</button>
+  </div>
+  <nav>
+    <button data-act="tab" data-t="racks" class="on">Racks</button>
+    <button data-act="tab" data-t="infra">Bâtiment</button>
+    <button data-act="tab" data-t="labo">Labo IA</button>
+  </nav>
+  <main data-el="main"></main>
+  <div id="toast" data-el="toast"></div>
+  <div id="mini">
+    <div class="mbox">
+      <div class="mtitle" id="miniTitle"></div>
+      <div class="muted" id="miniMsg"></div>
+      <div id="mbody"></div>
+      <div class="actions"><button data-act="miniClose">Fermer</button></div>
+      <div class="muted" id="miniFoot" style="margin-top:6px"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- Données ----------
+const GPU = [
+  {n:'GX-10',          c:15,     tf:1,      w:75},
+  {n:'GX-30',          c:150,    tf:6,      w:150},
+  {n:'GX-60',          c:1.5e3,  tf:40,     w:250},
+  {n:'GX-90',          c:16e3,   tf:260,    w:350},
+  {n:'TensorCore A',   c:180e3,  tf:1.8e3,  w:450},
+  {n:'TensorCore H',   c:2e6,    tf:13e3,   w:700},
+  {n:'Quantum Q1',     c:25e6,   tf:100e3,  w:1000},
+  {n:'Singularity S1', c:300e6,  tf:800e3,  w:1500},
+];
+const CPU = [
+  {n:'Celer 2c',   c:0,      cap:4,     w:35},
+  {n:'Quad X4',    c:120,    cap:30,    w:65},
+  {n:'Hexa X6',    c:1.2e3,  cap:180,   w:95},
+  {n:'Octa X8',    c:12e3,   cap:1.2e3, w:125},
+  {n:'Epyx 32c',   c:140e3,  cap:8e3,   w:200},
+  {n:'Epyx 64c',   c:1.6e6,  cap:55e3,  w:280},
+  {n:'Neural CPU', c:20e6,   cap:400e3, w:350},
+  {n:'Omni Core',  c:250e6,  cap:7e6,   w:500},
+];
+const RAM = [
+  {n:'8 Go',   c:0,      m:1,    w:5},
+  {n:'16 Go',  c:100,    m:1.2,  w:8},
+  {n:'32 Go',  c:1e3,    m:1.45, w:12},
+  {n:'64 Go',  c:10e3,   m:1.75, w:18},
+  {n:'128 Go', c:120e3,  m:2.1,  w:25},
+  {n:'256 Go', c:1.5e6,  m:2.5,  w:35},
+  {n:'512 Go', c:18e6,   m:3,    w:50},
+  {n:'1 To',   c:220e6,  m:3.6,  w:70},
+];
+const PSU = [
+  {n:'300 W',  c:0,      cap:300},
+  {n:'550 W',  c:100,    cap:550},
+  {n:'850 W',  c:900,    cap:850},
+  {n:'1,2 kW', c:9e3,    cap:1200},
+  {n:'2 kW',   c:100e3,  cap:2000},
+  {n:'3,2 kW', c:1.2e6,  cap:3200},
+  {n:'5 kW',   c:15e6,   cap:5000},
+  {n:'9 kW',   c:180e6,  cap:9000},
+  {n:'15 kW',  c:2.5e9,  cap:15000},
+];
+// Refroidissement : cap = chaleur (W) évacuée sans dépasser 70 °C. Il consomme aussi un peu de courant.
+const COOL = [
+  {n:'Ventirad stock',       c:0,      cap:250,   w:5},
+  {n:'Ventilos 120 mm',      c:80,     cap:500,   w:10},
+  {n:'Tour double ventilo',  c:800,    cap:900,   w:15},
+  {n:'AIO 360',              c:8e3,    cap:1500,  w:25},
+  {n:'Watercooling custom',  c:90e3,   cap:2500,  w:40},
+  {n:'Porte arrière froide', c:1e6,    cap:4000,  w:80},
+  {n:'Immersion',            c:12e6,   cap:7000,  w:120},
+  {n:'Cryogénie',            c:150e6,  cap:12000, w:200},
+  {n:'Hélium liquide',       c:2e9,    cap:20000, w:300},
+];
+const BLD = [
+  {n:'Garage',              racks:1,  c:0,     m:1,    e:1,    k:1,    d:'Un rack qui chauffe à côté de la voiture.'},
+  {n:'Sous-sol',            racks:3,  c:2e3,   m:1.1,  e:0.9,  k:1,    d:'Clim d\'occasion, câbles au plafond.'},
+  {n:'Entrepôt',            racks:6,  c:250e3, m:1.25, e:0.75, k:1.1,  d:'Allées froides / chaudes, enfin.'},
+  {n:'Datacenter Tier III', racks:12, c:40e6,  m:1.5,  e:0.6,  k:1.25, d:'Redondance N+1, badge à l\'entrée.'},
+  {n:'Campus Hyperscale',   racks:24, c:8e9,   m:2,    e:0.45, k:1.5,  d:'Refroidissement liquide, sous-station dédiée.'},
+  {n:'Datacenter orbital',  racks:48, c:2e12,  m:3,    e:0.3,  k:2,    d:'Solaire illimité, refroidi par le vide.'},
+];
+const RES = [
+  {id:'api',    n:'API publique',          c:300,   t:'clickPct', v:0.05, d:'Les clics rapportent +5 % du revenu/s.'},
+  {id:'cuda',   n:'Kernels optimisés',     c:800,   t:'rev',      v:1.5,  d:'Revenu ×1,5'},
+  {id:'chat',   n:'Chatbot viral',         c:8e3,   t:'click',    v:10,   d:'Clic de base ×10'},
+  {id:'quant',  n:'Quantification 8-bit',  c:25e3,  t:'rev',      v:2,    d:'Revenu ×2'},
+  {id:'aisle',  n:'Confinement allée froide', c:40e3, t:'cool',   v:1.25, d:'Refroidissement +25 % sur tous les racks'},
+  {id:'solar',  n:'Panneaux solaires',     c:60e3,  t:'elec',     v:0.7,  d:'Facture électrique −30 %'},
+  {id:'free',   n:'Free cooling',          c:300e6, t:'cool',     v:1.5,  d:'Refroidissement ×1,5 grâce à l\'air extérieur'},
+  {id:'flash',  n:'Flash Attention',       c:600e3, t:'rev',      v:2,    d:'Revenu ×2'},
+  {id:'agent',  n:'Agents autonomes',      c:5e6,   t:'clickPct', v:0.10, d:'Les clics rapportent +10 % du revenu/s.'},
+  {id:'moe',    n:'Mixture of Experts',    c:60e6,  t:'rev',      v:3,    d:'Revenu ×3'},
+  {id:'nuke',   n:'Mini-réacteur',         c:700e6, t:'elec',     v:0.5,  d:'Facture électrique −50 %'},
+  {id:'distil', n:'Distillation',          c:8e9,   t:'rev',      v:3,    d:'Revenu ×3'},
+  {id:'reason', n:'Modèles de raisonnement',c:200e9,t:'rev',      v:4,    d:'Revenu ×4'},
+  {id:'agi',    n:'AGI (bêta)',            c:5e12,  t:'rev',      v:10,   d:'Revenu ×10. Elle demande un bureau.'},
+];
+const PRICE_PER_TF = 0.25;   // $ par TF calculé
+const ELEC_PER_W   = 0.0005; // $ par watt et par seconde
+const OFFLINE_CAP  = 8*3600; // secondes max de gains hors-ligne
+const SAVE_KEY = 'datacenter-idle.v1';
+
+// ---------- État ----------
+const newRack = first => ({cpu:0, ram:0, psu:0, cool:0, temp:25, slots:2, gpus: first ? [0,-1] : [-1,-1]});
+const fresh = () => ({money:20, total:0, clicks:0, bld:0, racks:[newRack(true)], res:{}, last:Date.now(), offline:false});
+let S = load() || fresh();
+let ui = {tab:'racks', open:0};
+let R = null; // cache des taux
+let dirty = true;
+
+function load(){ try{ return JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){ return null; } }
+function save(){ S.last = Date.now(); try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
+
+// ---------- Calculs ----------
+function rackStats(r){
+  let tf = 0, w = CPU[r.cpu].w + RAM[r.ram].w + COOL[r.cool].w;
+  for(const g of r.gpus) if(g >= 0){ tf += GPU[g].tf; w += GPU[g].w; }
+  const cap = CPU[r.cpu].cap, psu = PSU[r.psu].cap;
+  const pf = Math.min(1, psu / w), draw = Math.min(w, psu);
+  const cool = COOL[r.cool].cap * mults().cool * (r.fail && r.fail.t === 'cool' ? 0.5 : 1); // filtre encrassé
+  return { tf, w, cap, psu, cpuB: tf > cap, pwrB: pf < 1, cool, heatB: draw > cool,
+           eff: Math.min(tf, cap) * RAM[r.ram].m * pf, draw };
+}
+// ---------- Chaleur ----------
+// Température visée = 25 °C + 45 °C × chaleur / refroidissement (donc 70 °C quand la chaleur = la capacité).
+// Au-delà de 70 °C le rack bride (jusqu'à −50 % à 90 °C) ; à 95 °C il se coupe jusqu'à redescendre sous 50 °C.
+const T_AMB = 25, T_SAFE = 70, T_SHUT = 95, T_BACK = 50, T_TAU = 10;
+const thermal = t => t <= T_SAFE ? 1 : Math.max(0.5, 1 - (t - T_SAFE) / 40);
+const targetTemp = (r, s) => T_AMB + 45 * ((r.trip || r.hot) ? 0 : s.draw) / s.cool;
+function rackEff(r, s = rackStats(r)){
+  if(r.trip || r.hot || (r.fail && r.fail.t === 'net')) return 0;        // hors ligne = plus aucun revenu
+  return s.eff * thermal(r.temp) * (r.fail && r.fail.t === 'ram' ? 0.5 : 1); // RAM défaillante = −50 %
+}
+function mults(){
+  const b = BLD[S.bld];
+  const m = {rev:b.m, elec:b.e, click:1, clickPct:0.02, cool:b.k};
+  for(const x of RES) if(S.res[x.id]){
+    if(x.t==='rev') m.rev *= x.v;
+    else if(x.t==='elec') m.elec *= x.v;
+    else if(x.t==='click') m.click *= x.v;
+    else if(x.t==='clickPct') m.clickPct += x.v;
+    else if(x.t==='cool') m.cool *= x.v;
+  }
+  return m;
+}
+function rates(){
+  const m = mults(); let eff = 0, draw = 0;
+  for(const r of S.racks){ if(r.trip || r.hot) continue; const s = rackStats(r); eff += rackEff(r, s); draw += s.draw; }
+  const gross = eff * PRICE_PER_TF * m.rev * (S.od ? S.od.mult : 1), bill = draw * ELEC_PER_W * m.elec;
+  return {tf:eff, gross, bill, net:gross-bill, click: 1*m.click + gross*m.clickPct};
+}
+const rackCost = n => 200 * Math.pow(4, n-1);          // n = nombre de racks déjà possédés
+const slotCost = s => 50 * Math.pow(10, s-2);          // s = slots actuels
+const SLOT_MAX = 8;
+
+// ---------- Disjonction ----------
+const TRIP_TIME = 30;  // secondes avant le redémarrage automatique
+// Plus la surcharge est forte, plus le disjoncteur saute vite (12 s à peine en surcharge, 2 s minimum)
+const tripDelay = s => Math.max(2, 12 * Math.pow(s.psu / s.w, 2));
+function powerTick(now, dt){
+  S.racks.forEach((r, idx) => {
+    // température : se rapproche doucement de la cible
+    const st = rackStats(r);
+    r.temp += (targetTemp(r, st) - r.temp) * Math.min(1, dt / T_TAU);
+    if(!r.hot && r.temp >= T_SHUT){
+      r.hot = true; r.stress = 0; dirty = true;
+      toast(`🔥 Le rack #${idx+1} surchauffe et se coupe ! Améliore son refroidissement.`);
+    } else if(r.hot && r.temp < T_BACK){ r.hot = false; dirty = true; }
+    if(r.hot) return;
+    if(r.trip){
+      if(now >= r.trip){ r.trip = 0; r.stress = 0; dirty = true; if(mini && mini.r === idx && mini.kind === 'breaker') closeMini(); }
+      return;
+    }
+    const s = rackStats(r);
+    if(s.pwrB){
+      r.stress = (r.stress || 0) + dt;
+      if(r.stress >= tripDelay(s)){
+        r.trip = now + TRIP_TIME * 1000; r.stress = 0; dirty = true;
+        toast(`🔌 Le rack #${idx+1} a disjoncté ! Réarme-le ou attends ${TRIP_TIME} s.`);
+      }
+    } else if(r.stress) r.stress = Math.max(0, r.stress - dt);
+  });
+}
+
+// ---------- Achats ----------
+function upgradeInfo(r, k, i){
+  if(k==='gpu'){ const t = r.gpus[i]+1; return t < GPU.length ? {cost:GPU[t].c, to:GPU[t].n} : null; }
+  const T = {cpu:CPU, ram:RAM, psu:PSU, cool:COOL}[k]; const t = r[k]+1;
+  return t < T.length ? {cost:T[t].c, to:T[t].n} : null;
+}
+function pay(c){ if(S.money < c) return false; S.money -= c; return true; }
+function doUpgrade(r, k, i){
+  const u = upgradeInfo(r, k, i); if(!u || !pay(u.cost)) return false;
+  if(k==='gpu') r.gpus[i]++; else r[k]++;
+  dirty = true; return true;
+}
+// ---------- Auto-optimisation ----------
+// Elle simule chaque achat sur une copie du rack, ajoute l'alim et le refroidissement qu'il faudrait pour
+// rester hors du rouge (pas de surcharge, ≤ 70 °C), et choisit le lot qui rapporte le plus de TF par dollar.
+const cloneRack = r => ({...r, gpus:[...r.gpus], trip:0, hot:false, fail:null}); // on ignore les pannes passagères
+const isSafe = s => !s.pwrB && s.draw <= s.cool;
+function steadyEff(c){ const s = rackStats(c); return s.eff * thermal(targetTemp(c, s)); }
+function bump(c, k, i){ // monte d'un niveau sur la copie, renvoie le prix (ou null si déjà au max)
+  const u = upgradeInfo(c, k, i); if(!u) return null;
+  if(k === 'gpu') c.gpus[i]++; else c[k]++;
+  return u.cost;
+}
+function secure(c, steps){ // ajoute alim / froid jusqu'à ce que le rack soit sûr ; coût, ou null si impossible
+  let cost = 0;
+  for(let n = 0; n < 20; n++){
+    const s = rackStats(c), k = s.pwrB ? 'psu' : s.draw > s.cool ? 'cool' : null;
+    if(!k) return cost;
+    const p = bump(c, k); if(p == null) return null;
+    cost += p; steps.push({k});
+  }
+  return null;
+}
+function bestUpgrade(r){
+  // 1) si le rack est déjà dans le rouge, on le répare d'abord (et on attend d'avoir l'argent pour ça)
+  if(!isSafe(rackStats(r))){
+    const c = cloneRack(r), steps = [], cost = secure(c, steps);
+    if(cost != null) return {steps, cost};
+  }
+  // 2) sinon, meilleur rapport gain / prix parmi les lots qu'on peut payer
+  const base = steadyEff(cloneRack(r));
+  let best = null;
+  const cand = (k, i) => {
+    const c = cloneRack(r), p = bump(c, k, i); if(p == null) return;
+    const steps = [{k, i}], extra = secure(c, steps); if(extra == null) return;
+    const cost = p + extra, gain = steadyEff(c) - base;
+    if(gain <= 0 || cost > S.money) return;
+    if(!best || gain / cost > best.score) best = {steps, cost, score: gain / cost};
+  };
+  r.gpus.forEach((_, i) => cand('gpu', i));
+  cand('ram'); cand('cpu');
+  return best;
+}
+function optimize(r){
+  let n = 0;
+  while(n < 500){
+    const b = bestUpgrade(r);
+    if(!b || !pay(b.cost)) break;
+    for(const st of b.steps) bump(r, st.k, st.i);
+    dirty = true; n += b.steps.length;
+  }
+  return n;
+}
+
+// ---------- Rendu ----------
+const SUF = ['','K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];
+function fmt(n){
+  const neg = n < 0; n = Math.abs(n);
+  let s;
+  if(n < 1000) s = n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : n.toFixed(0);
+  else { let i = Math.min(SUF.length-1, Math.floor(Math.log10(n)/3)); s = (n/Math.pow(1000,i)).toFixed(2) + SUF[i]; }
+  return (neg?'-':'') + s;
+}
+const $m = n => '$' + fmt(n);
+const root = document.getElementById('game');
+const el = name => root.querySelector(`[data-el="${name}"]`);
+const btn = (act, cost, label, extra='', cls='') =>
+  `<button data-act="${act}" ${cost!=null?`data-cost="${cost}"`:''} ${extra} class="${cls}">${label}</button>`;
+
+function renderRacks(){
+  const max = BLD[S.bld].racks;
+  let h = '';
+  S.racks.forEach((r, idx) => {
+    const s = rackStats(r), open = ui.open === idx;
+    const leds = Array.from({length:r.slots}, (_,i) =>
+      `<span class="led ${r.gpus[i]>=0 ? (r.trip||r.hot||(r.fail&&r.fail.t==='net') ? 'dead' : r.fail||s.pwrB||s.cpuB||s.heatB ? 'warn' : 'on') : ''}"></span>`).join('');
+    const failTag = r.fail ? `<span class="tag bad">${FAILS[r.fail.t].icon} ${FAILS[r.fail.t].n}</span>` : '';
+    const tags = r.trip ? `<span class="tag bad">🔌 disjoncté <span data-trip="${idx}"></span></span>` + failTag
+      : r.hot ? '<span class="tag bad">🔥 surchauffe</span>' + failTag
+      : failTag + (s.pwrB?'<span class="tag bad">⚡ surcharge</span>':'') + (s.cpuB?'<span class="tag">CPU limite</span>':'');
+    const fixKind = r.trip ? 'breaker' : r.fail ? r.fail.t : null;
+    h += `<div class="rack ${r.trip||r.hot||r.fail?'tripped':''}"><div class="rhead" data-act="open" data-r="${idx}">
+      <span class="name">#${idx+1}</span><span class="leds">${leds}</span>${tags}
+      <span class="stat"><span class="temp" data-temp="${idx}"></span> ${fixKind ? btn('fix', null, '🔧 Réparer', `data-r="${idx}" data-g="${fixKind}"`, 'fixbtn') : `<span data-eff="${idx}"></span> TF/s`} ${open?'▾':'▸'}</span></div>`;
+    if(open){
+      const row = (k, label, val, sub, i='') => {
+        const u = upgradeInfo(r, k, i===''?undefined:i);
+        return `<div class="row"><span class="k">${label}</span><span class="v">${val} <small>${sub}</small></span>
+          ${u ? btn('up', u.cost, `⬆ ${u.to} · ${$m(u.cost)}`, `data-r="${idx}" data-k="${k}" data-i="${i}"`) : '<span class="muted">MAX</span>'}</div>`;
+      };
+      const pct = Math.min(100, s.w / s.psu * 100);
+      h += `<div class="rbody">
+        <div class="muted">Puissance ${fmt(s.w)} / ${fmt(s.psu)} W · CPU ${fmt(Math.min(s.tf,s.cap))}/${fmt(s.cap)} TF</div>
+        <div class="bar"><i class="${s.pwrB?'over':''}" style="width:${pct}%"></i></div>
+        <div class="muted">Chaleur ${fmt(s.draw)} / ${fmt(s.cool)} W évacués · cible ${Math.round(T_AMB + 45 * s.draw / s.cool)} °C</div>
+        <div class="bar"><i class="heat ${s.heatB?'over':''}" style="width:${Math.min(100, s.draw / s.cool * 100)}%"></i></div>
+        ${row('cpu','CPU', CPU[r.cpu].n, `${fmt(CPU[r.cpu].cap)} TF max`)}
+        ${row('ram','RAM', RAM[r.ram].n, `×${RAM[r.ram].m}`)}
+        ${row('psu','ALIM', PSU[r.psu].n, '')}
+        ${row('cool','FROID', COOL[r.cool].n, `${fmt(COOL[r.cool].cap)} W`)}
+        ${r.gpus.map((g,i) => row('gpu', 'GPU'+(i+1), g>=0 ? GPU[g].n : '<span class="muted">vide</span>',
+            g>=0 ? `${fmt(GPU[g].tf)} TF · ${GPU[g].w} W` : '', i)).join('')}
+        <div class="actions">
+          ${r.slots < SLOT_MAX ? btn('slot', slotCost(r.slots), `+ Slot GPU · ${$m(slotCost(r.slots))}`, `data-r="${idx}"`) : ''}
+          ${btn('opt', null, '⚡ Auto-optimiser', `data-r="${idx}"`, 'prim')}
+        </div></div>`;
+    }
+    h += '</div>';
+  });
+  if(S.racks.length < max){
+    const c = rackCost(S.racks.length);
+    h += btn('rack', c, `+ Nouveau rack · ${$m(c)}`, '', 'big prim');
+  } else {
+    h += `<div class="muted" style="text-align:center;padding:6px">Bâtiment plein (${max} racks) · agrandis dans « Bâtiment »</div>`;
+  }
+  if(S.racks.length > 1) h += btn('optall', null, '⚡ Auto-optimiser tous les racks', '', 'big');
+  return h;
+}
+function renderInfra(){
+  let h = '<h3>Bâtiments</h3>';
+  BLD.forEach((b, i) => {
+    const done = i <= S.bld, next = i === S.bld + 1;
+    h += `<div class="card ${done?'done':''}"><div class="txt"><div>${b.n} ${i===S.bld?'· actuel':''}</div>
+      <div>${b.racks} racks · revenu ×${b.m} · élec ×${b.e}</div><div>${b.d}</div></div>
+      ${next ? btn('bld', b.c, $m(b.c)) : done ? '✓' : '<span class="muted">🔒</span>'}</div>`;
+  });
+  h += `<h3>Stats</h3><div class="muted">Total gagné : ${$m(S.total)}<br>Clics : ${S.clicks}<br>Racks : ${S.racks.length}</div>
+    <h3>Options</h3>
+    ${btn('offline', null, `🌙 Gains hors ligne : <b>${S.offline ? 'Oui' : 'Non'}</b>`, '', 'big')}
+    <div class="muted" style="margin-top:4px">Si « Oui », tes racks continuent de produire quand le jeu est fermé (8 h max).</div>
+    <h3>Danger</h3>${btn('reset', null, '🗑 Recommencer de zéro', '', 'big')}`;
+  return h;
+}
+function renderLabo(){
+  const todo = RES.filter(x => !S.res[x.id]), done = RES.filter(x => S.res[x.id]);
+  let h = '<h3>Recherche</h3>';
+  for(const x of todo) h += `<div class="card"><div class="txt"><div>${x.n}</div><div>${x.d}</div></div>${btn('res', x.c, $m(x.c), `data-id="${x.id}"`)}</div>`;
+  if(!todo.length) h += '<div class="muted">Tout est découvert. Pour l\'instant…</div>';
+  if(done.length){ h += '<h3>Acquis</h3>'; for(const x of done) h += `<div class="card done"><div class="txt"><div>${x.n}</div><div>${x.d}</div></div>✓</div>`; }
+  return h;
+}
+function render(){
+  R = rates();
+  const main = el('main'), st = main.scrollTop;
+  main.innerHTML = ui.tab==='racks' ? renderRacks() : ui.tab==='infra' ? renderInfra() : renderLabo();
+  main.scrollTop = st;
+  root.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === ui.tab));
+  el('bld').textContent = BLD[S.bld].n;
+  dirty = false;
+}
+function refresh(){
+  el('money').textContent = $m(S.money);
+  el('tf').textContent = fmt(R.tf);
+  const net = el('net'); net.textContent = $m(R.net); net.classList.toggle('neg', R.net < 0);
+  el('bill').textContent = $m(R.bill);
+  el('clickVal').textContent = '+' + $m(R.click);
+  root.querySelectorAll('[data-cost]').forEach(b => b.classList.toggle('off', S.money < +b.dataset.cost));
+  const now = Date.now();
+  const ob = root.querySelector('#odBtn');
+  if(S.od){
+    const s = Math.floor((now - S.od.since) / 1000);
+    ob.textContent = `🚀 ×${S.od.mult} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · ⚠ ${failRate(now).toFixed(1)}/min`;
+    ob.title = 'Clique pour couper l\'overdrive';
+  } else { ob.textContent = '🚀 Overdrive'; ob.title = 'Overdrive : gains jusqu\'à ×2, mais beaucoup plus de pannes'; }
+  ob.classList.toggle('on', !!S.od);
+  root.querySelectorAll('[data-temp]').forEach(t => {
+    const r = S.racks[+t.dataset.temp]; if(!r) return;
+    t.textContent = '🌡' + Math.round(r.temp) + '°';
+    t.className = 'temp ' + (r.temp >= 90 || r.hot ? 'hot' : r.temp > T_SAFE ? 'warm' : '');
+  });
+  root.querySelectorAll('[data-eff]').forEach(t => { const r = S.racks[+t.dataset.eff]; if(r) t.textContent = fmt(rackEff(r)); });
+  root.querySelectorAll('[data-trip]').forEach(t => {
+    const r = S.racks[+t.dataset.trip]; if(r && r.trip) t.textContent = Math.ceil((r.trip - now) / 1000) + ' s';
+  });
+}
+
+// ---------- Pannes aléatoires ----------
+// Même un datacenter bien entretenu a des pépins de temps en temps.
+const FAIL_TIME = 90; // secondes avant qu'un technicien répare tout seul
+const FAILS = {
+  cool: {icon:'🌫', n:'filtre encrassé', msg:'Le filtre du refroidissement est encrassé'},
+  net:  {icon:'📡', n:'hors ligne',      msg:'Le rack a perdu sa connexion réseau'},
+  ram:  {icon:'🧠', n:'RAM défaillante', msg:'Une barrette de RAM fait des erreurs'},
+};
+// hors overdrive : une panne toutes les 3 à 6 minutes
+const calmInterval = () => 180e3 + Math.random() * 180e3;
+let nextFailAt = Date.now() + calmInterval();
+
+// ---------- Overdrive ----------
+// Gains : jusqu'à ×1,3 avec le rythme seul, et jusqu'à ×2 en prenant aussi les notes bonus dorées.
+// Mais les pannes s'accélèrent : 2/min au départ, +0,8/min par minute d'overdrive, jusqu'à 6/min au bout de 5 min.
+const ODK = ['q', 's', 'z', 'd'], OD_NOTES = 12, OD_BEAT = 600, OD_LEAD = 1800, OD_WIN = 180, OD_BONUS = 3;
+const ODC = {q:'#ff5d6c', s:'#3ee6b0', z:'#4cc3ff', d:'#c792ff', space:'#ffd84a'}; // une couleur par touche
+const failRate = now => S.od ? Math.min(6, 2 + (now - S.od.since) / 60000 * 0.8) : null; // pannes / minute
+function failInterval(now){
+  const r = failRate(now);
+  return r ? 60e3 / r * (1 + Math.random() * 0.3) : calmInterval(); // jamais plus vite que le taux
+}
+function failTick(now, dt){
+  S.racks.forEach((r, idx) => {
+    if(r.fail && now >= r.fail.until){
+      r.fail = null; dirty = true;
+      if(mini && mini.r === idx && mini.kind !== 'breaker') closeMini();
+      toast(`🧑‍🔧 Un technicien a réparé le rack #${idx+1}.`);
+    }
+  });
+  // pendant un mini-jeu, le compte à rebours de la prochaine panne est en pause
+  if(mini){ nextFailAt += dt * 1000; return; }
+  if(now < nextFailAt) return;
+  nextFailAt = now + failInterval(now);
+  const ok = S.racks.map((_, i) => i).filter(i => {
+    const r = S.racks[i]; return !r.trip && !r.hot && !r.fail && r.gpus.some(g => g >= 0);
+  });
+  if(!ok.length) return;
+  const idx = ok[Math.floor(Math.random() * ok.length)], r = S.racks[idx];
+  const kind = ['psu', 'cool', 'net', 'ram'][Math.floor(Math.random() * 4)];
+  if(kind === 'psu'){ r.trip = now + TRIP_TIME * 1000; r.stress = 0; toast(`⚡ L'alim du rack #${idx+1} a sauté ! Réarme le disjoncteur.`); }
+  else { r.fail = {t:kind, until: now + FAIL_TIME * 1000}; toast(`${FAILS[kind].icon} ${FAILS[kind].msg} (rack #${idx+1}) !`); }
+  dirty = true;
+}
+
+// ---------- Mini-jeux de réparation ----------
+let mini = null;
+const W = () => root.ownerDocument.defaultView;  // la fenêtre qui affiche le jeu (normale ou flottante)
+const q = s => root.querySelector(s);
+const GAMES = {
+  // Disjoncteur : clique quand l'aiguille est dans le vert, 3 fois de suite
+  breaker: {
+    title: '🔌 Disjoncteur', foot: `Sinon, il redémarre tout seul en ${TRIP_TIME} s.`,
+    html: `<div id="gauge" data-act="hit"><div id="zone"></div><div id="needle"></div></div><div id="miniDots"></div>
+           <button data-act="hit" class="prim big">⚡ RÉARMER</button>`,
+    init(m){ m.pos = 0; m.dir = 1; m.speed = 70; m.hits = 0; this.zone(m); this.draw(m); },
+    zone(m){ m.zw = Math.max(9, 22 - m.hits * 4); m.za = 5 + Math.random() * (90 - m.zw); },
+    draw(m, msg){
+      const z = q('#zone'); z.style.left = m.za + '%'; z.style.width = m.zw + '%';
+      q('#miniDots').textContent = '●'.repeat(m.hits) + '○'.repeat(3 - m.hits);
+      q('#miniMsg').textContent = msg || 'Clique quand l\'aiguille est dans le vert';
+    },
+    frame(m, dt){
+      m.pos += m.dir * m.speed * dt;
+      if(m.pos >= 100){ m.pos = 100; m.dir = -1; } else if(m.pos <= 0){ m.pos = 0; m.dir = 1; }
+      q('#needle').style.left = m.pos + '%';
+    },
+    hit(m){
+      const g = q('#gauge'), ok = m.pos >= m.za && m.pos <= m.za + m.zw;
+      if(ok){ m.hits++; if(m.hits >= 3) return finish(m); this.draw(m, 'Clac ! Encore ' + (3 - m.hits)); }
+      else { m.hits = Math.max(0, m.hits - 1); this.draw(m, 'Raté… ça grésille'); }
+      m.speed = 70 * Math.pow(1.35, m.hits); // la vitesse suit la progression : un raté la fait redescendre
+      this.zone(m); this.draw(m, q('#miniMsg').textContent);
+      flash(g, ok);
+    },
+  },
+  // Réseau : spamme le bouton plus vite que la liaison ne retombe
+  net: {
+    title: '📡 Connexion perdue', foot: `Sinon, un technicien passe d'ici ${FAIL_TIME} s.`,
+    html: `<div class="bar tall"><i id="netBar"></i></div>
+           <button data-act="hit" class="prim big spam">📶 RECONNECTER</button>`,
+    init(m){ m.p = 0; q('#miniMsg').textContent = 'Spamme le bouton pour renégocier la liaison !'; },
+    frame(m, dt){ m.p = Math.max(0, m.p - 22 * dt); q('#netBar').style.width = m.p + '%'; },
+    hit(m){ m.p += 7; if(m.p >= 100) finish(m); },
+  },
+  // Refroidissement : frotte le filtre (clic maintenu) jusqu'à ce qu'il soit propre
+  cool: {
+    title: '🌫 Filtre encrassé', foot: `Sinon, un technicien passe d'ici ${FAIL_TIME} s.`,
+    html: `<div id="filter"></div><div class="muted" id="cleanPct">Propre à 0 %</div>`,
+    init(m){
+      const f = q('#filter'), COLS = 12;
+      m.dust = Array(COLS * 6).fill(1);
+      f.innerHTML = m.dust.map((_, i) => `<i data-c="${i}"></i>`).join('');
+      q('#miniMsg').textContent = 'Frotte le filtre (clic maintenu) pour enlever la poussière';
+      const scrub = (j, v) => {
+        if(j < 0 || j >= m.dust.length) return;
+        m.dust[j] = Math.max(0, m.dust[j] - v); f.children[j].style.opacity = m.dust[j];
+      };
+      const brush = (px, py) => {
+        const c = root.ownerDocument.elementFromPoint(px, py);
+        if(!c || c.dataset.c === undefined) return;
+        const i = +c.dataset.c, x = i % COLS;
+        scrub(i, 0.3);
+        if(x > 0) scrub(i - 1, 0.1);
+        if(x < COLS - 1) scrub(i + 1, 0.1);
+        scrub(i - COLS, 0.1); scrub(i + COLS, 0.1);
+      };
+      // on nettoie le long du trajet de la souris (tous les 8 px), donc ça dépend de la distance frottée
+      const rub = e => {
+        if(!m.rubbing || mini !== m) return;
+        const dx = e.clientX - m.lx, dy = e.clientY - m.ly, steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8));
+        for(let k = 1; k <= steps; k++) brush(m.lx + dx * k / steps, m.ly + dy * k / steps);
+        m.lx = e.clientX; m.ly = e.clientY;
+        const clean = 1 - m.dust.reduce((a, b) => a + b, 0) / m.dust.length;
+        q('#cleanPct').textContent = `Propre à ${Math.floor(clean * 100)} %`;
+        if(clean >= 0.92) finish(m);
+      };
+      f.addEventListener('pointerdown', e => { m.rubbing = true; m.lx = e.clientX; m.ly = e.clientY; f.setPointerCapture(e.pointerId); rub(e); });
+      f.addEventListener('pointermove', rub);
+      f.addEventListener('pointerup', () => m.rubbing = false);
+      f.addEventListener('pointercancel', () => m.rubbing = false);
+    },
+  },
+  // RAM : mémorise la séquence de LED puis reproduis-la
+  ram: {
+    title: '🧠 Barrette défaillante', foot: `Sinon, un technicien passe d'ici ${FAIL_TIME} s.`,
+    html: `<div id="sticks">${[0,1,2,3].map(i => `<button data-act="stick" data-s="${i}" class="stick"><span></span>DIMM ${i+1}</button>`).join('')}</div>
+           <div id="miniDots"></div>`,
+    init(m){ this.newSeq(m); },
+    newSeq(m){
+      m.seq = Array.from({length:4}, () => Math.floor(Math.random() * 4)); m.step = 0; m.busy = true;
+      q('#miniMsg').textContent = 'Regarde bien la séquence…'; this.dots(m);
+      m.seq.forEach((s, k) => W().setTimeout(() => this.lite(m, s), 700 + k * 600));
+      W().setTimeout(() => {
+        if(mini !== m) return; m.busy = false; q('#miniMsg').textContent = 'À toi : reproduis la séquence';
+      }, 700 + m.seq.length * 600);
+    },
+    lite(m, s, cls = 'lit'){
+      if(mini !== m) return;
+      const b = q(`.stick[data-s="${s}"]`); b.classList.add(cls); W().setTimeout(() => b.classList.remove(cls), 350);
+    },
+    dots(m){ q('#miniDots').textContent = '●'.repeat(m.step) + '○'.repeat(m.seq.length - m.step); },
+    stick(m, s){
+      if(m.busy) return;
+      if(s === m.seq[m.step]){ this.lite(m, s); m.step++; this.dots(m); if(m.step >= m.seq.length) finish(m); }
+      else {
+        this.lite(m, s, 'err'); m.busy = true; q('#miniMsg').textContent = 'Erreur ECC ! Nouvelle séquence…';
+        W().setTimeout(() => mini === m && this.newSeq(m), 900);
+      }
+    },
+  },
+  // Overdrive : les notes défilent, appuie sur la bonne touche quand elle passe sur la ligne.
+  // Les notes dorées (ESPACE) sont un bonus : les prendre augmente le facteur, les ignorer ne change rien.
+  overdrive: {
+    title: '🚀 Overdrive', foot: 'Q S Z D quand la note touche la ligne jaune. ESPACE sur les notes dorées = bonus.',
+    html: `<div id="lane"><div id="hitline"></div></div>
+           <div id="pads">${ODK.map(k => `<button data-act="pad" data-k="${k}" class="pad" style="--c:${ODC[k]}">${k.toUpperCase()}</button>`).join('')}</div>
+           <button data-act="pad" data-k="space" class="pad space" style="--c:${ODC.space}">␣ ESPACE · bonus</button>`,
+    init(m){
+      m.t0 = W().performance.now(); m.wrong = 0;
+      m.notes = Array.from({length:OD_NOTES}, (_, i) => ({k: ODK[Math.floor(Math.random() * 4)], t: OD_LEAD + i * OD_BEAT, q: null}));
+      // notes bonus sur des contretemps (entre deux notes normales), à des endroits tirés au hasard
+      const spots = Array.from({length:OD_NOTES - 2}, (_, i) => i + 1).sort(() => Math.random() - 0.5).slice(0, OD_BONUS);
+      for(const i of spots) m.notes.push({k:'space', bonus:true, t: OD_LEAD + (i + 0.5) * OD_BEAT, q: null});
+      const lane = q('#lane');
+      for(const n of m.notes){
+        n.el = root.ownerDocument.createElement('div');
+        n.el.className = 'note' + (n.bonus ? ' bonus' : '');
+        n.el.style.setProperty('--c', ODC[n.k]);
+        n.el.textContent = n.bonus ? '␣' : n.k.toUpperCase();
+        lane.appendChild(n.el);
+      }
+      m.end = Math.max(...m.notes.map(n => n.t));
+    },
+    frame(m){
+      const t = W().performance.now() - m.t0;
+      for(const n of m.notes){
+        const x = 12 + (n.t - t) / 2000 * 88; // la ligne est à 12 % ; une note met 2 s à la rejoindre
+        n.el.style.left = x + '%';
+        n.el.style.display = x > 106 || x < -8 ? 'none' : 'flex';
+        if(n.q === null && t - n.t > OD_WIN){ n.q = 0; n.el.classList.add(n.bonus ? 'gone' : 'miss'); }
+      }
+      if(t < OD_LEAD) q('#miniMsg').textContent = 'Prépare-toi… ' + Math.ceil((OD_LEAD - t) / OD_BEAT);
+      if(!m.done && t > m.end + OD_WIN + 300){ m.done = true; this.end(m); }
+    },
+    key(m, k){
+      if(m.done) return;
+      const t = W().performance.now() - m.t0, bonus = k === 'space';
+      const pad = q(`.pad[data-k="${k}"]`); pad.classList.add('hit'); W().setTimeout(() => pad.classList.remove('hit'), 120);
+      const n = m.notes.find(n => n.q === null && !!n.bonus === bonus && Math.abs(t - n.t) <= OD_WIN);
+      const judge = d => d < 60 ? 1 : 1 - (d - 60) / (OD_WIN - 60) * 0.6; // parfait = 1, limite = 0,4
+      if(bonus){ // ESPACE dans le vide ne coûte rien
+        if(n){ n.q = judge(Math.abs(t - n.t)); n.el.classList.add('hitnote'); q('#miniMsg').textContent = '⭐ Bonus !'; }
+        return;
+      }
+      if(n && n.k === k){
+        n.q = judge(Math.abs(t - n.t)); n.el.classList.add('hitnote');
+        q('#miniMsg').textContent = n.q >= 1 ? '✨ Parfait !' : '👍 Bien';
+      } else {
+        m.wrong++; if(n){ n.q = 0; n.el.classList.add('miss'); }
+        q('#miniMsg').textContent = '❌ Raté';
+      }
+    },
+    end(m){
+      const reg = m.notes.filter(n => !n.bonus), bon = m.notes.filter(n => n.bonus);
+      const acc = Math.max(0, Math.min(1, (reg.reduce((a, n) => a + n.q, 0) - m.wrong * 0.25) / reg.length));
+      const bonus = bon.reduce((a, n) => a + n.q, 0) / bon.length; // 0 à 1
+      closeMini();
+      if(acc < 0.4){ toast(`🚀 Pas assez en rythme (${Math.round(acc * 100)} %) : l'overdrive ne s'enclenche pas.`); return; }
+      const now = Date.now();
+      // facteur = 1 + 0,3 × précision (×1,3 max sans bonus), + jusqu'à 0,7 grâce aux notes dorées, plafonné à ×2
+      S.od = {mult: Math.min(2, Math.round((1 + 0.3 * acc + 0.7 * bonus) * 100) / 100), since: now};
+      nextFailAt = Math.min(nextFailAt, now + failInterval(now));
+      dirty = true; render(); refresh();
+      toast(`🚀 OVERDRIVE ×${S.od.mult} (${Math.round(acc * 100)} % en rythme, ⭐ ${bon.filter(n => n.q > 0).length}/${bon.length}) ! Les pannes vont se multiplier…`);
+    },
+  },
+};
+function onKey(e){
+  if(!mini || !GAMES[mini.kind].key) return;
+  const k = e.key === ' ' ? 'space' : e.key.toLowerCase();
+  if(!ODK.includes(k) && k !== 'space') return;
+  e.preventDefault(); // évite qu'ESPACE clique sur un bouton ou fasse défiler la page
+  if(!e.repeat) GAMES[mini.kind].key(mini, k);
+}
+const onKeyUp = e => { if(mini && mini.kind === 'overdrive' && e.key === ' ') e.preventDefault(); };
+addEventListener('keydown', onKey);
+addEventListener('keyup', onKeyUp);
+function flash(g, ok){ g.classList.remove('ok', 'bad'); g.classList.add(ok ? 'ok' : 'bad'); W().setTimeout(() => g.classList.remove('ok', 'bad'), 250); }
+function openMini(kind, idx){
+  const G = GAMES[kind]; if(!G) return;
+  mini = {kind, r:idx, last:W().performance.now()};
+  q('#miniTitle').textContent = idx >= 0 ? `${G.title} · rack #${idx+1}` : G.title;
+  q('#miniMsg').textContent = '';
+  q('#miniFoot').textContent = G.foot;
+  q('#mbody').innerHTML = G.html;
+  q('#mini').style.display = 'flex';
+  G.init(mini);
+  if(G.frame) miniFrame();
+}
+function closeMini(){ mini = null; q('#mini').style.display = 'none'; q('#mbody').innerHTML = ''; }
+function miniFrame(){
+  const m = mini; if(!m) return;
+  const t = W().performance.now(), dt = Math.min(0.05, (t - m.last) / 1000); m.last = t;
+  GAMES[m.kind].frame(m, dt);
+  W().requestAnimationFrame(() => mini === m && miniFrame());
+}
+function finish(m){
+  const r = S.racks[m.r];
+  if(m.kind === 'breaker'){ r.trip = 0; r.stress = 0; } else r.fail = null;
+  dirty = true; closeMini(); toast(`✅ Rack #${m.r+1} réparé !`);
+  render(); refresh();
+}
+
+// ---------- Effets ----------
+let toastT;
+function toast(msg){ const t = el('toast'); t.innerHTML = msg; t.style.display = 'block';
+  clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 3500); }
+function floatText(x, y, txt){
+  const d = root.ownerDocument.createElement('div'); d.className = 'float'; d.textContent = txt;
+  const b = root.getBoundingClientRect();
+  d.style.left = (x - b.left - 20) + 'px'; d.style.top = (y - b.top - 20) + 'px';
+  root.appendChild(d); setTimeout(() => d.remove(), 900);
+}
+function earn(v){ S.money += v; S.total += v; }
+
+// Contrats clients (bonus aléatoire, comme un cookie doré)
+let contractAt = Date.now() + 60e3 + Math.random()*120e3, contractEnd = 0;
+function contractTick(now){
+  const c = root.querySelector('#contract');
+  if(!contractEnd && now > contractAt){ contractEnd = now + 12e3; c.style.display = 'block'; }
+  if(contractEnd && now > contractEnd){ c.style.display = 'none'; contractEnd = 0; contractAt = now + 90e3 + Math.random()*150e3; }
+}
+
+// ---------- Actions ----------
+root.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if(!b) return;
+  const a = b.dataset.act, r = S.racks[+b.dataset.r];
+  if(b.classList.contains('off')) return;
+  switch(a){
+    case 'click': { earn(R.click); S.clicks++; floatText(e.clientX, e.clientY, '+' + $m(R.click)); break; }
+    case 'contract': {
+      const v = Math.max(100, R.gross * 90); earn(v);
+      b.style.display = 'none'; contractEnd = 0; contractAt = Date.now() + 90e3 + Math.random()*150e3;
+      toast(`📩 Contrat signé : <b>+${$m(v)}</b>`); break; }
+    case 'tab': ui.tab = b.dataset.t; dirty = true; break;
+    case 'fix': if(r && (r.trip || r.fail)) openMini(b.dataset.g, +b.dataset.r); return;
+    case 'hit': if(mini && GAMES[mini.kind].hit) GAMES[mini.kind].hit(mini); return;
+    case 'offline':
+      S.offline = !S.offline; dirty = true; save();
+      toast(S.offline ? '🌙 Gains hors ligne activés' : '🌙 Gains hors ligne désactivés : le jeu ne produit que quand il est ouvert');
+      break;
+    case 'pad': if(mini && mini.kind === 'overdrive') GAMES.overdrive.key(mini, b.dataset.k); return;
+    case 'od':
+      if(S.od){
+        S.od = null; nextFailAt = Math.max(nextFailAt, Date.now() + calmInterval()); // retour au rythme calme
+        toast('🚀 Overdrive coupé. Les machines soufflent.');
+      } else if(!mini) openMini('overdrive', -1);
+      break;
+    case 'stick': if(mini && mini.kind === 'ram') GAMES.ram.stick(mini, +b.dataset.s); return;
+    case 'miniClose': closeMini(); return;
+    case 'open': ui.open = ui.open === +b.dataset.r ? -1 : +b.dataset.r; dirty = true; break;
+    case 'up': doUpgrade(r, b.dataset.k, b.dataset.i === '' ? undefined : +b.dataset.i); break;
+    case 'slot': if(r.slots < SLOT_MAX && pay(slotCost(r.slots))){ r.slots++; r.gpus.push(-1); dirty = true; } break;
+    case 'opt': { const n = optimize(r); toast(n ? `⚡ ${n} amélioration(s) installée(s)` : 'Pas assez d\'argent pour la prochaine amélioration'); break; }
+    case 'optall': { let n = 0; for(let k=0;k<5;k++) for(const x of S.racks) n += optimize(x); toast(`⚡ ${n} amélioration(s) au total`); break; }
+    case 'rack': if(S.racks.length < BLD[S.bld].racks && pay(rackCost(S.racks.length))){ S.racks.push(newRack()); ui.open = S.racks.length-1; dirty = true; } break;
+    case 'bld': if(pay(BLD[S.bld+1].c)){ S.bld++; dirty = true; toast(`🏢 Bienvenue dans : <b>${BLD[S.bld].n}</b>`); } break;
+    case 'res': { const x = RES.find(x => x.id === b.dataset.id); if(x && pay(x.c)){ S.res[x.id] = true; dirty = true; toast(`🧪 ${x.n} débloqué`); } break; }
+    case 'reset': if((pipWin||window).confirm('Tout effacer et recommencer ?')){ S = fresh(); ui.open = 0; save(); dirty = true; } break;
+    case 'pip': togglePip(); break;
+  }
+  if(dirty) render(); refresh();
+});
+
+// ---------- Fenêtre flottante (Document Picture-in-Picture) ----------
+let pipWin = null;
+async function togglePip(){
+  if(pipWin){ pipWin.close(); return; }
+  if(!('documentPictureInPicture' in window)){
+    toast('Le mode flottant marche dans <b>Chrome</b> ou <b>Edge</b> récents (ou lance <b>Lancer.bat</b>).'); return;
+  }
+  try{
+    pipWin = await documentPictureInPicture.requestWindow({width:360, height:540});
+  }catch(err){ toast('Impossible d\'ouvrir la fenêtre flottante : ' + err.message); return; }
+  document.querySelectorAll('style').forEach(s => pipWin.document.head.appendChild(s.cloneNode(true)));
+  pipWin.document.title = '404: Limit Not Found';
+  pipWin.addEventListener('keydown', onKey);
+  pipWin.addEventListener('keyup', onKeyUp);
+  pipWin.document.body.appendChild(root);
+  document.getElementById('placeholder').style.display = 'block';
+  root.querySelector('#pip').textContent = '↩ Revenir';
+  pipWin.addEventListener('pagehide', () => {
+    document.body.appendChild(root);
+    document.getElementById('placeholder').style.display = 'none';
+    root.querySelector('#pip').textContent = '📌 Flottant';
+    pipWin = null; startLoop();
+  });
+  startLoop();
+}
+
+// ---------- Boucle ----------
+let lastTick = Date.now(), loopWin = null, loopId = null;
+function tick(){
+  // sans gains hors ligne, un gros trou (PC en veille…) ne compte que pour 2 min au plus
+  const now = Date.now(), dt = Math.min(S.offline ? OFFLINE_CAP : 120, (now - lastTick) / 1000); lastTick = now;
+  failTick(now, dt);
+  powerTick(now, dt);
+  if(dirty) render(); else R = rates(); // la température change en continu
+
+  const v = R.net * dt;
+  if(v >= 0) earn(v); else S.money = Math.max(0, S.money + v);
+  contractTick(now);
+  refresh();
+}
+function startLoop(){
+  // la boucle tourne dans la fenêtre visible, pour ne pas être ralentie par le navigateur
+  try{ if(loopWin && loopId) loopWin.clearInterval(loopId); }catch(e){}
+  loopWin = pipWin || window;
+  loopId = loopWin.setInterval(tick, 100);
+}
+
+// ---------- Démarrage ----------
+for(const r of S.racks){ r.trip = 0; r.stress = 0; r.hot = false; r.fail = null; r.temp = T_AMB; r.cool = r.cool || 0; } // tout redémarre à froid
+S.od = null; // l'overdrive ne survit pas à un redémarrage (et ne compte pas dans les gains hors ligne)
+render();
+const away = Math.min(OFFLINE_CAP, (Date.now() - (S.last || Date.now())) / 1000);
+if(S.offline && away > 30 && R.net > 0){ const v = R.net * away; earn(v); toast(`🌙 Pendant ton absence (${Math.round(away/60)} min) : <b>+${$m(v)}</b>`); }
+refresh();
+startLoop();
+setInterval(save, 5000);
+addEventListener('beforeunload', save);
+</script>
+</body>
+</html>
