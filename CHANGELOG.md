@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 1.1.1 — Correctif
+
+- Les onglets passent à la ligne quand la fenêtre est étroite : ils sont tous visibles (avant, les derniers étaient coupés).
+
 ## 1.1.0 — Nouveaux onglets par bâtiment
 
 Chaque nouveau bâtiment débloque un onglet :
